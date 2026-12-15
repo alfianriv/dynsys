@@ -10,7 +10,7 @@ struct MusicPanel: View {
                     .id(track.title) // new song: artwork flips in fresh
                     .transition(.blurReplace.combined(with: .scale(0.8)))
                     .overlay(alignment: .bottomTrailing) { SourceBadge(bundleID: track.bundleID) }
-                    .shadow(color: np.tint.opacity(np.isPlaying ? 0.6 : 0.2), radius: np.isPlaying ? 22 : 10, y: 4)
+                    .shadow(color: np.tint.opacity(np.isPlaying ? 0.55 : 0.2), radius: 16, y: 4)
                     .scaleEffect(np.isPlaying ? 1 : 0.88)
                     .animation(.islandOpen, value: np.isPlaying)
                     .animation(.islandOpen, value: track.title)

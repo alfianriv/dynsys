@@ -122,7 +122,7 @@ final class IslandModel {
     /// `dx`: cursor x minus island center, in points.
     func setPull(_ dx: CGFloat?) {
         let target = dx.map { max(-7, min(7, $0 * 0.05)) } ?? 0
-        guard abs(target - pull) > 0.1 else { return }
+        guard abs(target - pull) > 0.6 else { return }
         withAnimation(.islandPull) { pull = target }
     }
 

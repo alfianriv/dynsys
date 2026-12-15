@@ -31,11 +31,12 @@ struct IslandView: View {
             }
         }
         .frame(width: size.width + model.topRadius * 2, height: size.height)
-        .background {
+        .background(alignment: .top) {
             IslandBackground(glass: style == .glass && model.isExpanded,
                              accent: model.isExpanded && model.tab == .music ? NowPlaying.shared.tint : accent.color,
                              notchHeight: model.geometry.collapsed.height,
-                             height: size.height)
+                             height: IslandGeometry.window.height)
+                .frame(width: IslandGeometry.window.width, height: IslandGeometry.window.height)
         }
         .clipShape(shape)
         .overlay {
@@ -47,7 +48,6 @@ struct IslandView: View {
                                         startPoint: .bottom, endPoint: .top),
                          lineWidth: style == .glass ? 1.2 : 1)
         }
-        .shadow(color: .black.opacity(model.isExpanded ? 0.55 : 0), radius: model.isExpanded ? 24 : 0, y: model.isExpanded ? 12 : 0)
         .contentShape(shape)
         // Squish on press, spring open on release. Disabled while expanded so buttons inside win.
         .scaleEffect(pressed ? 0.94 : 1, anchor: .top)

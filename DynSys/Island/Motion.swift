@@ -24,7 +24,7 @@ private struct Stagger: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .blur(radius: shown ? 0 : 8)
+            .blur(radius: shown ? 0 : 2) // tiny: large blurs re-render every frame
             .offset(y: shown ? 0 : -10)
             .scaleEffect(shown ? 1 : 0.94, anchor: .top)
             .onAppear {
@@ -54,9 +54,9 @@ extension AnyTransition {
     static func tabSlide(_ direction: Int) -> AnyTransition {
         let d = CGFloat(direction == 0 ? 1 : direction)
         return .asymmetric(
-            insertion: .modifier(active: SlideBlur(x: 36 * d, blur: 10, opacity: 0),
+            insertion: .modifier(active: SlideBlur(x: 28 * d, blur: 3, opacity: 0),
                                  identity: SlideBlur(x: 0, blur: 0, opacity: 1)),
-            removal: .modifier(active: SlideBlur(x: -36 * d, blur: 10, opacity: 0),
+            removal: .modifier(active: SlideBlur(x: -28 * d, blur: 3, opacity: 0),
                                identity: SlideBlur(x: 0, blur: 0, opacity: 1))
         )
     }
@@ -69,7 +69,7 @@ extension AnyTransition {
 
     /// Compact live activities grow out of the notch.
     static let compact = AnyTransition.modifier(
-        active: SlideBlur(x: 0, blur: 6, opacity: 0),
+        active: SlideBlur(x: 0, blur: 2, opacity: 0),
         identity: SlideBlur(x: 0, blur: 0, opacity: 1)
     ).combined(with: .scale(scale: 0.6))
 }
@@ -77,28 +77,28 @@ extension AnyTransition {
 // MARK: - Living glow
 
 /// Slowly drifting mesh of the accent/artwork color behind the glass (macOS 15+), radial fallback.
+/// Animated by a single repeating animation, so the view body doesn't re-run every frame.
 struct Glow: View {
     let color: Color
     var intensity: Double = 1
+    @State private var drift = false
 
     var body: some View {
         if #available(macOS 15.0, *) {
-            TimelineView(.animation) { ctx in
-                let t = Float(ctx.date.timeIntervalSinceReferenceDate)
-                MeshGradient(
-                    width: 3, height: 3,
-                    points: [
-                        [0, 0], [0.5, 0], [1, 0],
-                        [0, 0.45 + 0.12 * sin(t * 0.7)], [0.5 + 0.18 * sin(t * 0.55), 0.55 + 0.12 * cos(t * 0.8)], [1, 0.5 + 0.12 * cos(t * 0.6)],
-                        [0, 1], [0.5 + 0.22 * cos(t * 0.45), 1], [1, 1],
-                    ],
-                    colors: [
-                        .clear, .clear, .clear,
-                        color.opacity(0.18), color.opacity(0.38), color.opacity(0.12),
-                        color.opacity(0.5), color.opacity(0.22), color.opacity(0.42),
-                    ]
-                )
-                .opacity(intensity)
+            MeshGradient(
+                width: 3, height: 3,
+                points: drift
+                    ? [[0, 0], [0.5, 0], [1, 0], [0, 0.35], [0.68, 0.45], [1, 0.62], [0, 1], [0.3, 1], [1, 1]]
+                    : [[0, 0], [0.5, 0], [1, 0], [0, 0.57], [0.32, 0.67], [1, 0.38], [0, 1], [0.72, 1], [1, 1]],
+                colors: [
+                    .clear, .clear, .clear,
+                    color.opacity(0.18), color.opacity(0.38), color.opacity(0.12),
+                    color.opacity(0.5), color.opacity(0.22), color.opacity(0.42),
+                ]
+            )
+            .opacity(intensity)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 6).repeatForever(autoreverses: true)) { drift = true }
             }
         } else {
             RadialGradient(colors: [color.opacity(0.35 * intensity), .clear], center: .bottom, startRadius: 0, endRadius: 260)
