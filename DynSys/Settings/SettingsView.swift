@@ -112,10 +112,12 @@ struct SettingsView: View {
                 Button("Preview") {
                     PhoneStore.shared.show(.init(app: "Messages", title: "DynSys", text: "Notifications land here, then slide away."))
                 }
-                if !AXIsProcessTrusted() {
-                    Label("Accessibility is off for DynSys: System Settings › Privacy & Security › Accessibility",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.orange)
+                TimelineView(.periodic(from: .now, by: 1)) { _ in // re-checks while Settings is open
+                    if !AXIsProcessTrusted() {
+                        Label("Accessibility is off for DynSys: System Settings › Privacy & Security › Accessibility",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                 }
                 Button(debugCopied ? "Copied, paste it to the developer" : "Copy debug info (trigger a notification within 5s)") {
                     Task {

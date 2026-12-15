@@ -81,8 +81,10 @@ just stays off without its permission.
 | Bluetooth | Device connect alerts |
 | Automation | Spotify/Music fallback when the adapter isn't built |
 
-Ad-hoc builds get a new signature each time, so macOS may ask again after a rebuild. If the HUD
-stops working, remove and re-add DynSys under System Settings › Privacy & Security › Accessibility.
+`build.sh` creates a self-signed certificate, "DynSys Local Signing", in your login keychain on
+first run and signs every build with it, so permissions survive rebuilds. If a permission still
+looks on but doesn't work (e.g. after older ad-hoc builds), remove DynSys from that list in
+System Settings › Privacy & Security with "−" and add it again.
 
 Prefer Xcode? `brew install xcodegen && xcodegen && open DynSys.xcodeproj`.
 

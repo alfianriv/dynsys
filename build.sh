@@ -43,6 +43,29 @@ fi
 rm -f build-errors.log
 BIN="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)/DynSys"
 
+step "Signing identity"
+# A stable self-signed certificate keeps the same code identity across rebuilds, so macOS keeps
+# Accessibility/Screen Recording grants. Ad-hoc signatures change every build and lose them.
+IDENTITY="-"
+CERT="DynSys Local Signing"
+if [ "$MODE" != "dmg" ]; then
+  if ! security find-certificate -c "$CERT" >/dev/null 2>&1; then
+    echo "creating '$CERT' in your login keychain (one time)"
+    TMPC="$(mktemp -d)"
+    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+      -keyout "$TMPC/key.pem" -out "$TMPC/cert.pem" -subj "/CN=$CERT" \
+      -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning" >/dev/null 2>&1 \
+    && /usr/bin/openssl pkcs12 -export -inkey "$TMPC/key.pem" -in "$TMPC/cert.pem" \
+      -out "$TMPC/id.p12" -passout pass:dynsys >/dev/null 2>&1 \
+    && security import "$TMPC/id.p12" -k "$HOME/Library/Keychains/login.keychain-db" -P dynsys \
+      -T /usr/bin/codesign >/dev/null 2>&1 \
+    || echo "could not create certificate, falling back to ad-hoc signing"
+    rm -rf "$TMPC"
+  fi
+  security find-certificate -c "$CERT" >/dev/null 2>&1 && IDENTITY="$CERT"
+fi
+echo "signing as: $IDENTITY"
+
 step "Assembling DynSys.app"
 APP="build/DynSys.app"
 rm -rf "$APP"
@@ -52,10 +75,12 @@ cp Packaging/Info.plist "$APP/Contents/Info.plist"
 if [ -d Vendor/MediaRemoteAdapter/MediaRemoteAdapter.framework ]; then
   cp -R Vendor/MediaRemoteAdapter/MediaRemoteAdapter.framework "$APP/Contents/Frameworks/"
   cp Vendor/MediaRemoteAdapter/mediaremote-adapter.pl "$APP/Contents/Resources/"
-  codesign --force --options runtime --sign - "$APP/Contents/Frameworks/MediaRemoteAdapter.framework" || fail "sign adapter failed"
+  codesign --force --options runtime --sign "$IDENTITY" "$APP/Contents/Frameworks/MediaRemoteAdapter.framework" || fail "sign adapter failed"
 fi
-# Ad-hoc signature + hardened runtime + entitlements (no developer account needed).
-codesign --force --options runtime --entitlements Packaging/DynSys.entitlements --sign - "$APP" || fail "codesign failed"
+# Hardened runtime + entitlements; no Apple developer account needed.
+codesign --force --options runtime --entitlements Packaging/DynSys.entitlements --sign "$IDENTITY" "$APP" \
+  || { [ "$IDENTITY" != "-" ] && codesign --force --options runtime --entitlements Packaging/DynSys.entitlements --sign - "$APP"; } \
+  || fail "codesign failed"
 
 if [ "$MODE" = "dmg" ]; then
   step "Packaging DMG"
@@ -80,4 +105,4 @@ cp -R "$APP" "$HOME/Applications/" || fail "copy failed"
 step "Launching"
 open "$HOME/Applications/DynSys.app"
 printf "\n\033[1;32m✓ DynSys is running. Hover the notch.\033[0m\n"
-echo "Note: ad-hoc builds get a new signature each build, so macOS may ask for permissions again."
+[ "$IDENTITY" = "-" ] && echo "Note: ad-hoc signed, so macOS may ask for permissions again after each build."
