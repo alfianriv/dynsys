@@ -1,13 +1,18 @@
 #!/bin/bash
 # One-shot build with the Command Line Tools (no Xcode needed):
 # vendors the MediaRemote adapter, compiles, assembles DynSys.app, signs, installs to ~/Applications, launches.
-# Usage: ./build.sh          (release)
+# Usage: ./build.sh          (release, install + launch)
 #        ./build.sh debug    (debug, runs self-checks)
+#        ./build.sh dmg      (universal release, packaged as build/DynSys-<version>.dmg, no install)
 set -uo pipefail
 cd "$(dirname "$0")"
 
 CONFIG=release
-[ "${1:-}" = "debug" ] && CONFIG=debug
+MODE="${1:-}"
+[ "$MODE" = "debug" ] && CONFIG=debug
+ARCH_FLAGS=()
+# DMGs ship to other Macs: build for Apple silicon and Intel.
+[ "$MODE" = "dmg" ] && ARCH_FLAGS=(--arch arm64 --arch x86_64)
 LOG="$PWD/build.log"
 
 step() { printf "\n\033[1;34m▶ %s\033[0m\n" "$1"; }
@@ -26,7 +31,7 @@ else
 fi
 
 step "Compiling ($CONFIG)"
-swift build -c "$CONFIG" >"$LOG" 2>&1
+swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} >"$LOG" 2>&1
 if [ $? -ne 0 ]; then
   grep -E "error:" "$LOG" | sort -u > build-errors.log
   printf "\n\033[1;31m✗ Build failed: %s errors\033[0m\n" "$(wc -l < build-errors.log | tr -d ' ')"
@@ -36,7 +41,7 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 rm -f build-errors.log
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/DynSys"
+BIN="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)/DynSys"
 
 step "Assembling DynSys.app"
 APP="build/DynSys.app"
@@ -51,6 +56,20 @@ if [ -d Vendor/MediaRemoteAdapter/MediaRemoteAdapter.framework ]; then
 fi
 # Ad-hoc signature + hardened runtime + entitlements (no developer account needed).
 codesign --force --options runtime --entitlements Packaging/DynSys.entitlements --sign - "$APP" || fail "codesign failed"
+
+if [ "$MODE" = "dmg" ]; then
+  step "Packaging DMG"
+  VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Packaging/Info.plist)
+  DMG="build/DynSys-$VERSION.dmg"
+  STAGE="$(mktemp -d)"
+  cp -R "$APP" "$STAGE/"
+  ln -s /Applications "$STAGE/Applications" # drag-to-install
+  rm -f "$DMG"
+  hdiutil create -volname "DynSys $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null || fail "hdiutil failed"
+  rm -rf "$STAGE"
+  printf "\n\033[1;32m✓ %s\033[0m\n" "$DMG"
+  exit 0
+fi
 
 step "Installing to ~/Applications"
 pkill -x DynSys 2>/dev/null && sleep 1

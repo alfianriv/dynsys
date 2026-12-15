@@ -38,7 +38,17 @@ source.
 
 **Screenshot**: ⌘⇧2, drag a rectangle; copied, saved and parked on the shelf.
 
-## Install
+## Download
+
+Grab the latest `DynSys-x.y.z.dmg` from [Releases](https://github.com/alfianriv/dynsys/releases),
+open it and drag DynSys into Applications.
+
+DynSys is free and not notarized by Apple, so macOS blocks the first launch. Either:
+
+- open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to DynSys, or
+- run once in Terminal: `xattr -dr com.apple.quarantine /Applications/DynSys.app`
+
+## Build from source
 
 Requires macOS 14+ and the Command Line Tools (`xcode-select --install`). Xcode is not needed.
 
