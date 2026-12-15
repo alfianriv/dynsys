@@ -1,3 +1,4 @@
+import AppKit
 import ServiceManagement
 import SwiftUI
 
@@ -17,6 +18,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.macNotificationsKey) private var macNotifications = true
     @AppStorage(Prefs.dismissSystemBannerKey) private var dismissSystemBanner = false
     @AppStorage(Prefs.bannerSecondsKey) private var bannerSeconds = 5.0
+    @State private var debugCopied = false
     @AppStorage(Prefs.worldClocksKey) private var worldClocks = ""
     @AppStorage(Prefs.phoneEnabledKey) private var phoneEnabled = false
     @State private var phoneToken = PhoneStore.token
@@ -109,6 +111,19 @@ struct SettingsView: View {
                 }
                 Button("Preview") {
                     PhoneStore.shared.show(.init(app: "Messages", title: "DynSys", text: "Notifications land here, then slide away."))
+                }
+                if !AXIsProcessTrusted() {
+                    Label("Accessibility is off for DynSys: System Settings › Privacy & Security › Accessibility",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                Button(debugCopied ? "Copied, paste it to the developer" : "Copy debug info (trigger a notification within 5s)") {
+                    Task {
+                        try? await Task.sleep(for: .seconds(5))
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(MacNotifications.debugDump(), forType: .string)
+                        debugCopied = true
+                    }
                 }
             }
 

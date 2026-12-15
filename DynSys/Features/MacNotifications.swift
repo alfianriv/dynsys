@@ -54,10 +54,13 @@ final class MacNotifications {
         if seen.count > 100 { seen.removeFirst(seen.count - 100) }
     }
 
+    /// A banner is any element whose subrole starts with "AXNotificationCenter" (Banner, Alert, BannerStack…),
+    /// or, on versions that drop subroles, a group whose role description mentions "notification".
     private func collect(_ e: AXUIElement, depth: Int, into out: inout [AXUIElement]) {
-        guard depth < 12 else { return }
-        if let sub = Self.attr(e, kAXSubroleAttribute) as? String,
-           sub.hasPrefix("AXNotificationCenterBanner") || sub == "AXNotificationCenterAlert" {
+        guard depth < 14 else { return }
+        let sub = Self.attr(e, kAXSubroleAttribute) as? String ?? ""
+        let roleDesc = (Self.attr(e, kAXRoleDescriptionAttribute) as? String ?? "").lowercased()
+        if sub.hasPrefix("AXNotificationCenter") && !sub.hasSuffix("Stack") || roleDesc.contains("notification") {
             out.append(e)
             return
         }
@@ -77,14 +80,20 @@ final class MacNotifications {
     private static func read(_ banner: AXUIElement) -> Banner? {
         var texts: [String] = []
         func walk(_ e: AXUIElement, _ depth: Int) {
-            guard depth < 6 else { return }
-            if attr(e, kAXRoleAttribute) as? String == kAXStaticTextRole as String,
-               let v = attr(e, kAXValueAttribute) as? String, !v.isEmpty {
-                texts.append(v)
+            guard depth < 8 else { return }
+            let role = attr(e, kAXRoleAttribute) as? String ?? ""
+            if role == kAXStaticTextRole as String || role == kAXTextAreaRole as String {
+                for key in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
+                    if let v = attr(e, key) as? String, !v.isEmpty, !texts.contains(v) { texts.append(v); break }
+                }
             }
             children(e).forEach { walk($0, depth + 1) }
         }
         walk(banner, 0)
+        // Some versions expose no text children at all, only "App, Title, Body" as the banner's description.
+        if texts.isEmpty, let d = attr(banner, kAXDescriptionAttribute) as? String {
+            texts = Array(d.components(separatedBy: ", ").dropFirst())
+        }
         guard !texts.isEmpty else { return nil }
 
         // The banner's description usually starts with the app name: "Slack, Dana, Lunch?"
@@ -116,6 +125,37 @@ final class MacNotifications {
             if FileManager.default.fileExists(atPath: path) { return NSWorkspace.shared.icon(forFile: path) }
         }
         return nil
+    }
+
+    // MARK: Debug
+
+    /// Plain-text dump of Notification Center's accessibility tree, for diagnosing banners that don't show up.
+    static func debugDump() -> String {
+        var out = "DynSys notification debug\nmacOS \(ProcessInfo.processInfo.operatingSystemVersionString)\n"
+        out += "Accessibility trusted: \(AXIsProcessTrusted())\n"
+        guard let nc = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first else {
+            return out + "NotificationCenter not running\n"
+        }
+        let root = AXUIElementCreateApplication(nc.processIdentifier)
+        AXUIElementSetMessagingTimeout(root, 0.5)
+        func clip(_ s: String?) -> String { String((s ?? "").replacingOccurrences(of: "\n", with: " ").prefix(60)) }
+        func walk(_ e: AXUIElement, _ depth: Int) {
+            guard depth < 14 else { return }
+            var names: CFArray?
+            AXUIElementCopyActionNames(e, &names)
+            let actions = (names as? [String] ?? []).map { $0.components(separatedBy: "\n").first ?? $0 }
+            out += String(repeating: "  ", count: depth)
+                + "\(attr(e, kAXRoleAttribute) as? String ?? "?")"
+                + " sub=\(attr(e, kAXSubroleAttribute) as? String ?? "-")"
+                + " rdesc=\(clip(attr(e, kAXRoleDescriptionAttribute) as? String))"
+                + " desc=\(clip(attr(e, kAXDescriptionAttribute) as? String))"
+                + " title=\(clip(attr(e, kAXTitleAttribute) as? String))"
+                + " value=\(clip(attr(e, kAXValueAttribute) as? String))"
+                + (actions.isEmpty ? "" : " actions=\(actions.joined(separator: ","))") + "\n"
+            children(e).forEach { walk($0, depth + 1) }
+        }
+        walk(root, 0)
+        return out
     }
 
     private static func attr(_ e: AXUIElement, _ name: String) -> AnyObject? {
