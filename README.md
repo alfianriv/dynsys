@@ -60,7 +60,13 @@ cd dynsys
 
 `build.sh` builds the MediaRemote adapter (needs `cmake`, installed via Homebrew if missing),
 compiles with Swift Package Manager, assembles and ad-hoc signs `DynSys.app`, installs it to
-`~/Applications` and launches it. `./build.sh debug` builds with self-checks.
+`~/Applications` and launches it.
+
+| Command | Result |
+|---|---|
+| `./build.sh` | Release build, installed to `~/Applications` and launched |
+| `./build.sh debug` | Debug build with self-checks, installed and launched |
+| `./build.sh dmg` | Universal (Apple silicon + Intel) build packaged as `build/DynSys-<version>.dmg`, nothing installed |
 
 On first launch, onboarding walks through each permission. Everything is optional: a feature
 just stays off without its permission.
@@ -79,6 +85,26 @@ Ad-hoc builds get a new signature each time, so macOS may ask again after a rebu
 stops working, remove and re-add DynSys under System Settings › Privacy & Security › Accessibility.
 
 Prefer Xcode? `brew install xcodegen && xcodegen && open DynSys.xcodeproj`.
+
+## Releasing
+
+Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)):
+
+1. Bump `CFBundleShortVersionString` in [`Packaging/Info.plist`](Packaging/Info.plist) and commit.
+2. Tag the same version and push the tag:
+   ```sh
+   git tag v0.8.0
+   git push origin v0.8.0
+   ```
+3. The workflow builds the universal DMG on macOS and publishes a GitHub Release with it attached
+   and auto-generated release notes.
+
+You can also run the workflow by hand from the Actions tab: the DMG is then kept as a build
+artifact instead of a release.
+
+Builds are ad-hoc signed, not notarized (no paid Apple Developer account), which is why users see
+the Gatekeeper prompt described under [Download](#download). With a Developer ID, add `codesign`
+with that identity plus `xcrun notarytool` and `xcrun stapler` to the workflow to remove it.
 
 ## Setup notes
 
