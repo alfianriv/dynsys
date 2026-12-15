@@ -1,0 +1,43 @@
+name: DynSys
+options:
+  bundleIdPrefix: com.alfianriv
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  DynSys:
+    type: application
+    platform: macOS
+    sources: [DynSys]
+    info:
+      path: DynSys/Info.plist
+      properties:
+        CFBundleDisplayName: DynSys
+        CFBundleShortVersionString: "0.7.0"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        LSMinimumSystemVersion: "14.0"
+        NSAppleEventsUsageDescription: DynSys reads the current track and controls playback in Spotify and Music.
+        NSCalendarsFullAccessUsageDescription: DynSys shows your upcoming events in the island.
+        NSBluetoothAlwaysUsageDescription: DynSys shows when Bluetooth devices like AirPods connect.
+        NSCameraUsageDescription: DynSys shows a camera mirror so you can check yourself before a call.
+        NSLocationUsageDescription: DynSys shows the weather where you are.
+        NSLocationWhenInUseUsageDescription: DynSys shows the weather where you are.
+        NSDownloadsFolderUsageDescription: DynSys shows download progress from your browser.
+    entitlements:
+      path: DynSys/DynSys.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+        com.apple.security.personal-information.calendars: true
+        com.apple.security.personal-information.location: true
+        com.apple.security.device.camera: true
+    postCompileScripts:
+      - name: Embed MediaRemote adapter
+        script: '"$SRCROOT/scripts/embed-mediaremote.sh"'
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        PRODUCT_BUNDLE_IDENTIFIER: com.alfianriv.dynsys
+        SWIFT_VERSION: "5.10"
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic

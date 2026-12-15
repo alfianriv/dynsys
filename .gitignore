@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+build/
+build.log
+build-errors.log
+DerivedData/
+*.xcodeproj
+Vendor/
